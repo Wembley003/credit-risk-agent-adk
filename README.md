@@ -1,5 +1,7 @@
 # Agente de riesgo de crédito con Google ADK y Gemini
 
+> **Resultado verificado:** responde en español sobre la cartera (24 créditos): EAD **$17,955,000**, pérdida esperada **$358,595**, PD ponderada 4.3%, morosidad 31.3%. Las cifras las calculan herramientas de Python, nunca el modelo. 21 pruebas en verde.
+
 Un agente de IA que responde preguntas sobre una cartera de crédito en español:
 exposición (EAD), pérdida esperada (EL), probabilidad de incumplimiento (PD)
 y morosidad, por segmento. Está construido con el **Agent Development Kit
@@ -205,3 +207,10 @@ datos, reemplaza ese CSV manteniendo las mismas columnas.
 ## Licencia
 
 MIT. Ver `LICENSE`.
+
+
+---
+
+## Contacto
+
+¿Tienes una cartera de crédito y necesitas medir su riesgo? Ofrezco diagnóstico de riesgo de crédito y tableros Power BI para cajas populares, SOFOMs y fintechs: wembleibarra@gmail.com · [LinkedIn](https://www.linkedin.com/in/wembley-ibarra) · [github.com/Wembley003](https://github.com/Wembley003)
