@@ -73,7 +73,7 @@ def test_desglose_por_segmento_suma_al_total():
 
 def test_el_agente_solo_usa_las_herramientas():
     # El agente no tiene otra fuente de cifras: sus herramientas son
-    # exactamente las cuatro funciones del módulo de reglas, las
+    # exactamente las cinco funciones del módulo de reglas, las
     # mismas que acabamos de probar. Si mañana se agrega una
     # herramienta, hay que agregarla aquí y en agent.py a la vez.
     assert agent.root_agent.tools == [
@@ -81,6 +81,7 @@ def test_el_agente_solo_usa_las_herramientas():
         tools.desglose_por_segmento,
         tools.mayores_exposiciones,
         tools.creditos_vencidos,
+        tools.calificar_solicitud_credito,
     ]
     # Y lo que el agente respondería con una herramienta es lo mismo
     # que da la función llamada directamente.

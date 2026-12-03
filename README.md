@@ -1,6 +1,6 @@
 # Agente de riesgo de crédito con Google ADK y Gemini
 
-> **Resultado verificado:** responde en español sobre la cartera (24 créditos): EAD **$17,955,000**, pérdida esperada **$358,595**, PD ponderada 4.3%, morosidad 31.3%. Las cifras las calculan herramientas de Python, nunca el modelo. 21 pruebas en verde.
+> **Resultado verificado:** responde en español sobre la cartera (24 créditos): EAD **$17,955,000**, pérdida esperada **$358,595**, PD ponderada 4.3%, morosidad 31.3%. Las cifras las calculan herramientas de Python, nunca el modelo. 25 pruebas en verde (1 omitida).
 
 Un agente de IA que responde preguntas sobre una cartera de crédito en español:
 exposición (EAD), pérdida esperada (EL), probabilidad de incumplimiento (PD)
@@ -11,8 +11,12 @@ Python, no con el modelo: el agente nunca inventa números.
 ## Qué demuestra
 
 - **ADK**: definición del agente (`Agent`), instrucciones y herramientas.
-- **Function tools**: 4 herramientas en Python puro (`resumen_cartera`,
-  `desglose_por_segmento`, `mayores_exposiciones`, `creditos_vencidos`).
+- **Function tools**: 5 herramientas en Python puro (`resumen_cartera`,
+  `desglose_por_segmento`, `mayores_exposiciones`, `creditos_vencidos`,
+  `calificar_solicitud_credito`).
+- **Agente + API**: `calificar_solicitud_credito` califica solicitudes
+  nuevas con la API de Java (`credit-risk-scoring-api-java`, ver abajo) y
+  usa el mismo scorecard embebido si la API no está levantada.
 - **Gemini**: el modelo decide qué herramienta usar y redacta la respuesta.
 - **Pruebas sin llave**: las herramientas se prueban con `pytest`, sin API.
 
@@ -84,15 +88,37 @@ pytest
 ```
 
 Las pruebas recalculan cada métrica directamente desde el CSV, por un camino
-independiente al del código del agente. **21 pruebas, todas en verde**,
-incluidas las de capas (`tests/test_layers.py`): verifican que el
-agente solo usa las cuatro herramientas, que las reglas dan las cifras
+independiente al del código del agente. **26 pruebas (25 en verde, 1
+omitida)**, incluidas las de capas (`tests/test_layers.py`): verifican que el
+agente solo usa las cinco herramientas, que las reglas dan las cifras
 conocidas y que las capas no se mezclan (las reglas corren con openpyxl
 y sqlite3 bloqueados).
 
 ```bash
 ./run_tests.sh   # lo mismo, buscando el venv solo
 ```
+
+## Calificar solicitudes: la API de Java
+
+Además de analizar la cartera, el agente califica solicitudes de crédito
+nuevas con la herramienta `calificar_solicitud_credito`: score 300-850,
+PD a 12 meses, pérdida esperada, etapa NIIF 9 y decisión
+(APROBADO_AUTOMATICO, APROBADO_CONDICIONADO, REVISION_MANUAL o
+RECHAZADO). La herramienta pregunta primero a la API de Java
+[`credit-risk-scoring-api-java`](https://github.com/Wembley003/credit-risk-scoring-api-java)
+— el mismo scorecard que el motor de Python, servido por Spring Boot — y
+si la API no está levantada calcula lo mismo con el scorecard embebido,
+avisando en `fuente` (`api` o `respaldo_local`).
+
+```bash
+# Levantar la API (en el repo credit-risk-scoring-api-java):
+./mvnw spring-boot:run   # escucha en http://localhost:8080
+```
+
+La URL de la API se configura con la variable de entorno
+`SCORING_API_URL` (por defecto `http://localhost:8080`). Sin la API, el
+agente sigue contestando: el respaldo local da los mismos números
+(verificado en `tests/test_tools.py` con los casos del motor).
 
 ## Guardar snapshots: SQLite + Excel (nuevo)
 
