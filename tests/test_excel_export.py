@@ -39,14 +39,16 @@ def test_export_crea_cuatro_hojas_con_datos(tmp_path):
         resumen.cell(row=r, column=1).value: resumen.cell(row=r, column=2).value
         for r in range(2, resumen.max_row + 1)
     }
-    assert valores["EAD total"] == pytest.approx(17_955_000.0)
-    assert valores["Pérdida esperada total"] == pytest.approx(358_595.0)
-    assert valores["Créditos"] == 24
-    assert wb["Por segmento"].max_row == 5  # encabezado + 4 segmentos
+    assert valores["EAD total"] == pytest.approx(721_548_750.0)
+    assert valores["Pérdida esperada total"] == pytest.approx(67_720_539.36)
+    assert valores["Créditos"] == 50000
+    assert valores["Créditos incumplidos"] == 9703
+    assert valores["Tasa de default (%)"] == pytest.approx(19.41)
+    assert wb["Por segmento"].max_row == 8  # encabezado + 7 grados
     assert wb["Top exposiciones"].max_row == 6  # encabezado + 5 créditos
-    assert wb["Vencidos"].max_row == 9  # encabezado + 8 vencidos
+    assert wb["Vencidos"].max_row == 978  # encabezado + 977 vencidos
     top = wb["Top exposiciones"]
-    assert top["B2"].value == "P-003"
+    assert top["B2"].value == "LC-000709"
 
 
 def test_export_sin_snapshots_falla_claro(tmp_path):
@@ -87,8 +89,9 @@ def test_export_sin_filas_salta_los_pivotes_sin_romper(tmp_path):
         conn.execute(
             "INSERT INTO snapshots (created_at, numero_creditos,"
             " ead_total, perdida_esperada_total, pd_ponderada,"
-            " cartera_vencida, morosidad_pct)"
-            " VALUES ('2026-11-24T00:00:00+00:00', 0, 0, 0, 0, 0, 0)"
+            " cartera_vencida, morosidad_pct, numero_incumplidos,"
+            " ead_incumplida, tasa_default_pct)"
+            " VALUES ('2026-11-24T00:00:00+00:00', 0, 0, 0, 0, 0, 0, 0, 0, 0)"
         )
     xlsx = tmp_path / "sin_filas.xlsx"
     excel_export.export_workbook(db, xlsx)

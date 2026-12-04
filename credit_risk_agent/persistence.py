@@ -35,7 +35,10 @@ CREATE TABLE IF NOT EXISTS snapshots (
     perdida_esperada_total  REAL NOT NULL,
     pd_ponderada            REAL NOT NULL,
     cartera_vencida         REAL NOT NULL,
-    morosidad_pct           REAL NOT NULL
+    morosidad_pct           REAL NOT NULL,
+    numero_incumplidos      INTEGER NOT NULL,
+    ead_incumplida          REAL NOT NULL,
+    tasa_default_pct        REAL NOT NULL
 );
 CREATE TABLE IF NOT EXISTS segmentos (
     id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -106,10 +109,13 @@ def store_snapshot(db_path):
             """INSERT INTO snapshots
                (created_at, numero_creditos, ead_total,
                 perdida_esperada_total, pd_ponderada, cartera_vencida,
-                morosidad_pct) VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                morosidad_pct, numero_incumplidos, ead_incumplida,
+                tasa_default_pct) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (created_at, resumen["numero_creditos"], resumen["ead_total"],
              resumen["perdida_esperada_total"], resumen["pd_ponderada"],
-             resumen["cartera_vencida"], resumen["morosidad_pct"]),
+             resumen["cartera_vencida"], resumen["morosidad_pct"],
+             resumen["numero_incumplidos"], resumen["ead_incumplida"],
+             resumen["tasa_default_pct"]),
         )
         snapshot_id = cur.lastrowid
         for segmento, m in desglose.items():

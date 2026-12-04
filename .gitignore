@@ -4,6 +4,7 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+.pytest-tmp/
 *.egg-info/
 
 # Salidas locales de persistencia/exportación (no van a Git)

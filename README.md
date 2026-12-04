@@ -1,8 +1,8 @@
 # Agente de riesgo de crédito con Google ADK y Gemini
 
-> **Resultado verificado:** responde en español sobre la cartera (24 créditos): EAD **$17,955,000**, pérdida esperada **$358,595**, PD ponderada 4.3%, morosidad 31.3%. Las cifras las calculan herramientas de Python, nunca el modelo. 25 pruebas en verde (1 omitida).
+> **Resultado verificado:** responde en español sobre la cartera real de LendingClub (50,000 préstamos, 2007–2018): EAD **$721,548,750**, pérdida esperada **$67,720,539.36**, PD ponderada 20.29%, morosidad 2.31%, incumplimiento observado 19.41%. Las cifras las calculan herramientas de Python, nunca el modelo. 31 pruebas en verde.
 
-Un agente de IA que responde preguntas sobre una cartera de crédito en español:
+Un agente de IA que responde preguntas sobre una cartera de crédito real en español:
 exposición (EAD), pérdida esperada (EL), probabilidad de incumplimiento (PD)
 y morosidad, por segmento. Está construido con el **Agent Development Kit
 (ADK)** de Google y **Gemini**, y las cifras las calcula con herramientas de
@@ -61,9 +61,9 @@ adk web
 Abre http://localhost:8000, elige `credit_risk_agent` y pregunta, por ejemplo:
 
 - ¿Cuál es la exposición total y la pérdida esperada de la cartera?
-- ¿Qué segmento tiene la mayor morosidad?
+- ¿Qué grado concentra la mayor pérdida esperada?
 - ¿Cuáles son los 5 créditos con mayor exposición?
-- ¿Cuánto de la cartera vencida es de PyME?
+- ¿Cuál es la tasa de default observada y la morosidad?
 
 En terminal:
 
@@ -88,11 +88,11 @@ pytest
 ```
 
 Las pruebas recalculan cada métrica directamente desde el CSV, por un camino
-independiente al del código del agente. **26 pruebas (25 en verde, 1
-omitida)**, incluidas las de capas (`tests/test_layers.py`): verifican que el
+independiente al del código del agente. **31 pruebas, todas en verde**,
+incluidas las de capas (`tests/test_layers.py`): verifican que el
 agente solo usa las cinco herramientas, que las reglas dan las cifras
 conocidas y que las capas no se mezclan (las reglas corren con openpyxl
-y sqlite3 bloqueados).
+y sqlite3 bloqueados). Las pruebas no llaman a Gemini.
 
 ```bash
 ./run_tests.sh   # lo mismo, buscando el venv solo
@@ -119,6 +119,53 @@ La URL de la API se configura con la variable de entorno
 `SCORING_API_URL` (por defecto `http://localhost:8080`). Sin la API, el
 agente sigue contestando: el respaldo local da los mismos números
 (verificado en `tests/test_tools.py` con los casos del motor).
+
+### Recalibración del scorecard (4 dic 2026)
+
+El scorecard se recalibró sobre la cartera real: el intercepto pasó de
+-1.8 a **-1.2069** (desplazamiento +0.5931, resuelto en
+`scripts/build_lendingclub_sample.py`). El scorecard viejo, aplicado a
+los 50,000 préstamos reales, predecía una PD media de 13.17% cuando el
+incumplimiento observado es 19.41%: la corrección es de nivel, no de
+forma — los pesos por banda y los umbrales de decisión (520/580/680)
+no se tocaron, porque un score de 680 sigue significando lo mismo
+(PD 2.44%). Cada score baja 34.25 puntos. La API de Java todavía tiene
+el intercepto viejo (commit `ac8f8aa`, 4 dic 2026): la tabla de abajo
+es la referencia con la que debe conciliarse cuando adopte la
+recalibración. El motor de Python (`credit-risk-scoring-engine`) tiene
+los valores viejos (658/349/689) hasta que se recalibre igual.
+
+| Caso | Solicitud | Score | PD 12m | Stage | EL (MXN) | Decisión |
+|---|---|---|---|---|---|---|
+| A — referencia | $58,000 ingr., $180,000, 24 m, sin mora | **623** (antes 658) | 6.26% | STAGE_2_LIFETIME_SICR | $9,818.83 | APROBADO_CONDICIONADO |
+| B — 120 días mora | $30,000 ingr., $100,000, 12 m, 120 días mora | **315** (349) | 93.36% | STAGE_3_DEFAULT | $45,000.00 | RECHAZADO |
+| C — perfil fuerte | $90,000 ingr., $120,000, 12 m, sin mora | **655** (689) | 3.71% | STAGE_1_PERFORMING_12M | $2,002.31 | APROBADO_CONDICIONADO |
+| D — SICR (45 días) | $40,000 ingr., $200,000, 36 m, 45 días mora | **433** (467) | 64.41% | STAGE_2_LIFETIME_SICR | $95,491.09 | RECHAZADO |
+| E — revisión manual | $50,000 ingr., $150,000, 18 m, sin mora | **531** (565) | 24.84% | STAGE_2_LIFETIME_SICR | $23,521.42 | REVISION_MANUAL |
+| F — veto por DTI | $20,000 ingr., $150,000, 24 m, DTI 83.89% | **545** (580) | 20.47% | STAGE_2_LIFETIME_SICR | $24,810.90 | RECHAZADO |
+
+Dos consecuencias honestas de la recalibración. Primera: el caso A
+ahora cae en STAGE_2 (su PD 6.26% es 2.09 veces la PD de originación
+del 3%). Segunda: el mejor score alcanzable es **655** y el umbral de
+aprobación automática sigue en 680, así que **ningún perfil se aprueba
+en automático** por ahora: el mejor perfil cae en
+APROBADO_CONDICIONADO. Eso es lo que corresponde a una cartera donde 1
+de cada 5 préstamos se cancela por impago; bajar el umbral para
+recuperar el automático sería aprobar préstamos más riesgosos con el
+mismo sello. El rango alcanzable es 300–655 (antes 311–689) y el peor
+perfil choca con el riel de 300.
+
+Hallazgo que se documenta y no se esconde: las bandas de mora pesan
+demasiado para esta cartera. Con la recalibración, la PD predicha por
+banda de mora es 7.2% (limpia) / 27.4% (30 días) / 50.2% (90 días)
+contra 18.6% / 20.2% / 21.0% observados. El mapeo de mora es débil
+(`delinq_2yrs` solo cubre 2 años; un moroso de hace 3 años parece
+limpio) y LendingClub ya filtra en originación, así que el pasado
+moroso apenas separa el impago futuro en esta población. Cambiar los
+pesos de mora sería estimar otro modelo; queda como trabajo futuro, no
+como un ajuste silencioso. El `lgd_severidad` por defecto del
+scorecard (0.45) tampoco se tocó: es el contrato compartido con el
+API Java; la LGD observada de la cartera es 46.26% (ver Datos).
 
 ## Guardar snapshots: SQLite + Excel (nuevo)
 
@@ -178,7 +225,9 @@ credit-risk-agent-adk/
 ├── sql/
 │   └── schema_access.sql  # DDL para Access (solo esquema, sin probar en Access)
 ├── data/
-│   └── portfolio_sample.csv   # cartera sintética de ejemplo (24 créditos)
+│   └── lendingclub_train.csv   # cartera real LendingClub (50,000 préstamos)
+├── scripts/
+│   └── build_lendingclub_sample.py  # genera el CSV desde el parquet verificado
 ├── tests/
 │   ├── test_tools.py    # pruebas de las herramientas (sin llave de API)
 │   ├── test_persistence.py
@@ -218,17 +267,127 @@ datos (`data.py`); nunca tocan el almacenamiento.
 
 ## Datos
 
-La cartera de `data/portfolio_sample.csv` es **sintética**, creada solo para
-la demostración: 24 créditos en 4 segmentos (Hipotecario, PyME, Consumo,
-Tarjeta) con EAD, PD, LGD y estatus (vigente/vencido). Para usar tus propios
-datos, reemplaza ese CSV manteniendo las mismas columnas.
+La cartera de `data/lendingclub_train.csv` es **real**: 50,000 préstamos
+personales de LendingClub, generada por
+`scripts/build_lendingclub_sample.py` desde el archivo verificado. La
+cartera sintética de 24 créditos ya no existe en el repo.
+
+### Procedencia
+
+| Item | Detalle |
+|---|---|
+| Fuente | Hugging Face, dataset `zyplai/stabilization-uplift`, archivo `lending_club/train.parquet` (subconjunto documentado del archivo original de LendingClub) |
+| URL | https://huggingface.co/datasets/zyplai/stabilization-uplift/resolve/main/lending_club/train.parquet |
+| Descarga | 4 dic 2026, 7,116,352 bytes |
+| SHA-256 | `5780cb1819e822325946db81ad2280e6bbab92c1c0412e9ac4d5f234d4eb69ab` |
+| Cobertura | 50,000 préstamos × 112 columnas; `issue_d` 2007-07 → 2018-03 |
+| En este repo | `data/lendingclub_train.csv` (50,000 filas, 2.4 MB); el parquet no se sube |
+
+No se submuestrea: el archivo es el split train completo, así los seis
+repos de crédito de la columna comparten exactamente las mismas cifras.
+El archivo canónico completo (1.67 GB, ~1.35M préstamos) no se descargó.
+
+### Definiciones (todas observadas, nada supuesto)
+
+- **EAD** = `funded_amnt` (lo financiado al originar). El principal vivo
+  (`out_prncp`) ya no es exposición para la mayoría: 39,320 préstamos
+  están liquidados y su `out_prncp` es cero.
+- **Segmento** = `grade` de LendingClub (A–G), la segmentación de riesgo
+  que la propia originadora publica.
+- **Estatus**: `vigente` si está pagado (Fully Paid, incluso con la nota
+  "Does not meet the credit policy"); `vencido` si está moroso ahora
+  (Late 16-30, Late 31-120, In Grace Period: 977 préstamos);
+  `incumplido` si se canceló por impago (Charged Off, Default y los 21
+  "Does not meet the credit policy. Status:Charged Off", que también se
+  cancelaron: 9,703 préstamos, 19.41%).
+- **Default**: el informe de reconocimiento cuenta 9,680 "Charged Off"
+  exactos (19.36%); aquí se suman los 21 con nota de política, porque
+  un castigo es un castigo lleve la nota que lleve. Es la misma
+  definición que usa `credit-risk-portfolio-analytics`.
+- **PD** de cada préstamo = tasa de incumplimiento observada de su grado.
+  Es una PD **a vida del préstamo** (se observó cada préstamo hasta
+  liquidarse o cancelarse), no a 12 meses: la EL que sale de aquí es
+  una EL de vida.
+- **LGD primaria** = pérdida realizada sobre el principal que entró en
+  impago. En la notación del aviso de coordinación de la columna,
+  LGD = 1 − recoveries / outstanding-principal-at-default, donde
+  recoveries = `total_pymnt` (todo lo cobrado: cuotas, intereses,
+  comisiones y recoveries post-castigo) y
+  outstanding-principal-at-default = `funded_amnt` agregado de los
+  préstamos incumplidos del grado (el principal que entró en impago).
+  Por préstamo la pérdida es `max(funded_amnt − total_pymnt, 0)`. La
+  identidad contable se verifica en el archivo: `total_pymnt =
+  total_rec_prncp + total_rec_int + total_rec_late_fee + recoveries`
+  al centavo. **Denominador explícito: el `funded_amnt` de los
+  incumplidos del grado, no el de toda la cartera y no `out_prncp`**
+  (la columna `out_prncp` de los cancelados es cero, así que no puede
+  ser el denominador).
+- **LGD secundaria** (la del tablero, reportada aparte, no va en el
+  CSV): LGD = 1 − recoveries / funded_amnt, con recoveries = solo la
+  columna `recoveries` (post-castigo). Mide lo que se recupera DESPUÉS
+  del castigo, no lo que se pierde sobre lo financiado: ignora los
+  ~$70M que los incumplidos sí pagaron en cuotas antes del castigo.
+
+### Cifras (las que reporta el agente)
+
+| Grado | Créditos | EAD (USD) | PD obs. | LGD primaria | EL (USD) | Morosidad |
+|---|---|---|---|---|---|---|
+| A | 8,679 | $120,450,550 | 6.01% | 43.95% | $3,183,609.28 | 0.64% |
+| B | 14,483 | $190,635,800 | 12.82% | 45.55% | $11,134,017.56 | 1.57% |
+| C | 14,209 | $202,301,675 | 21.91% | 46.71% | $20,701,359.51 | 3.08% |
+| D | 7,489 | $113,781,100 | 29.48% | 46.53% | $15,610,104.10 | 2.80% |
+| E | 3,626 | $65,421,175 | 37.23% | 45.42% | $11,061,863.82 | 3.45% |
+| F | 1,166 | $21,931,000 | 42.88% | 48.74% | $4,583,837.34 | 3.90% |
+| G | 348 | $7,027,450 | 43.97% | 46.79% | $1,445,747.76 | 5.08% |
+| **Total** | **50,000** | **$721,548,750** | **19.41%** | **46.26%** | **$67,720,539.36** | **2.31%** |
+
+- **EAD total: $721,548,750.00 · EL (LGD primaria): $67,720,539.36
+  (9.39% del EAD) · PD ponderada por EAD: 20.29% · Morosidad:
+  $16,637,050.00 (2.31%) · Incumplidos: 9,703, EAD $149,439,825.00.**
+- **EL con la LGD secundaria: $134,845,541.51** (LGD 92.1%), el ~$135M
+  del tablero.
+- **Pérdida realizada en incumplidos: $69,132,969.80.** La EL primaria
+  queda 2.0% por debajo de lo que realmente se perdió: el modelo es
+  conservador en el agregado porque la PD y la LGD por grado se
+  multiplican sobre promedios, no préstamo a préstamo.
+- **Conciliación con la columna**: `credit-risk-portfolio-analytics`
+  publica EL $67,645,508.69 con la misma fórmula y 3 segmentos
+  (PRIME/NEAR_PRIME/SUBPRIME); aquí son 7 grados, de ahí los $75,031
+  de diferencia (0.11%). La pérdida realizada coincide al centavo.
+  La LGD apenas varía por grado (44–49%): una vez que el acreditado
+  se cancela, el resultado de la recuperación es parecido sea cual sea
+  el grado; el riesgo vive en la PD, no en la LGD.
+- **Antes (cartera sintética de 24 créditos)**: EAD $17,955,000, EL
+  $358,595, PD ponderada 4.30%, morosidad 31.30%. La cartera real es
+  40 veces mayor en exposición y su EL es 189 veces mayor: los
+  préstamos personales sin garantía de 2007–2018 incumplen mucho más
+  (19.41%) y recuperan mucho menos (LGD 46%) que la demostración.
+
+### Limitaciones honestas
+
+- Son préstamos personales **sin garantía**: no hay LTV ni UPB
+  hipotecario (no existe colateral).
+- Es el split train de 50,000 préstamos, no el archivo completo de
+  ~1.35M: las cifras son estimaciones de esa población.
+- La PD es a vida del préstamo, no a 12 meses; no hay PD a 12 meses
+  observada en el archivo.
+- FICO viene por rango (`fico_range_low`/`fico_range_high`), no es un
+  score exacto; el segmento usa el grado, no el FICO.
+- 13 préstamos sin ingreso o sin DTI se excluyen solo de la
+  calibración del scorecard; siguen en la cartera y en todas las
+  cifras de arriba.
 
 ## Notas
 
 - El modelo es `gemini-3.6-flash` (actualizado el 22 nov 2026: Google retiró `gemini-2.0-flash`; `gemini-2.5-flash` ya no está disponible para usuarios nuevos; `gemini-3.7-flash` y `gemini-3.8-flash` estaban saturados con 503; `gemini-3.6-flash` verificado funcionando). Si Google cambia el nombre del modelo,
   actualízalo en `credit_risk_agent/agent.py`.
 - La pérdida esperada se calcula como EL = EAD × PD × LGD; la PD ponderada y
-  la morosidad se ponderan por exposición (EAD).
+  la morosidad se ponderan por exposición (EAD). La PD y la LGD de la
+  cartera son observadas por grado (ver Datos); la EL es por tanto una
+  EL de vida, no a 12 meses.
+- El `lgd_severidad` por defecto al calificar solicitudes (0.45) es el
+  contrato compartido con el API Java; la LGD observada de la cartera
+  es 46.26%.
 
 ## Licencia
 

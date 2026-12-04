@@ -36,13 +36,25 @@
         {
           "name": "morosidad_pct",
           "type": "DOUBLE"
+        },
+        {
+          "name": "numero_incumplidos",
+          "type": "LONG"
+        },
+        {
+          "name": "ead_incumplida",
+          "type": "DOUBLE"
+        },
+        {
+          "name": "tasa_default_pct",
+          "type": "DOUBLE"
         }
       ],
       "csv": "/home/hatch/workspace/credit-risk-agent-adk/access/csv/snapshots.csv"
     },
     {
       "name": "segmentos",
-      "rows": 4,
+      "rows": 7,
       "columns": [
         {
           "name": "id",
@@ -132,7 +144,7 @@
     },
     {
       "name": "vencidos",
-      "rows": 8,
+      "rows": 977,
       "columns": [
         {
           "name": "id",

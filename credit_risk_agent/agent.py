@@ -2,9 +2,10 @@
 Capa: Cliente (presentación) — el que pregunta y responde, usando solo las herramientas.
 Agente de análisis de cartera de crédito con Google ADK y Gemini.
 
-El agente responde preguntas en español sobre la cartera de ejemplo
-(`data/portfolio_sample.csv`) usando herramientas de Python para calcular
-las cifras. Nunca inventa cifras: todo número viene de las herramientas.
+El agente responde preguntas en español sobre la cartera real de
+LendingClub (`data/lendingclub_train.csv`, 50,000 préstamos) usando
+herramientas de Python para calcular las cifras. Nunca inventa cifras:
+todo número viene de las herramientas.
 """
 
 from google.adk.agents import Agent

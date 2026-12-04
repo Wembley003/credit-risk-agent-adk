@@ -90,6 +90,9 @@ def export_workbook(db_path, xlsx_path, snapshot_id=None):
         ["PD ponderada", snapshot["pd_ponderada"]],
         ["Cartera vencida", snapshot["cartera_vencida"]],
         ["Morosidad (%)", snapshot["morosidad_pct"]],
+        ["Créditos incumplidos", snapshot["numero_incumplidos"]],
+        ["EAD incumplida", snapshot["ead_incumplida"]],
+        ["Tasa de default (%)", snapshot["tasa_default_pct"]],
         ["Fecha (UTC)", snapshot["created_at"]],
     ]
     _write_sheet(wb, "Resumen", ["Métrica", "Valor"], resumen_rows)

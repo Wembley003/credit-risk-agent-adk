@@ -40,12 +40,14 @@ def resumen_cartera() -> dict:
 
     Returns:
         dict con numero_creditos, ead_total, perdida_esperada_total,
-        pd_ponderada, cartera_vencida y morosidad_pct.
+        pd_ponderada, cartera_vencida, morosidad_pct, numero_incumplidos,
+        ead_incumplida y tasa_default_pct (incumplimiento observado).
     """
     cartera = _cargar_cartera()
     ead_total = sum(c["ead"] for c in cartera)
     el_total = sum(_perdida_esperada(c) for c in cartera)
     vencido = sum(c["ead"] for c in cartera if c["estatus"] == "vencido")
+    incumplidos = [c for c in cartera if c["estatus"] == "incumplido"]
     return {
         "numero_creditos": len(cartera),
         "ead_total": round(ead_total, 2),
@@ -53,6 +55,9 @@ def resumen_cartera() -> dict:
         "pd_ponderada": round(sum(c["ead"] * c["pd"] for c in cartera) / ead_total, 4),
         "cartera_vencida": round(vencido, 2),
         "morosidad_pct": round(100 * vencido / ead_total, 2),
+        "numero_incumplidos": len(incumplidos),
+        "ead_incumplida": round(sum(c["ead"] for c in incumplidos), 2),
+        "tasa_default_pct": round(100 * len(incumplidos) / len(cartera), 2),
     }
 
 
@@ -138,12 +143,37 @@ SCORING_API_URL = os.environ.get("SCORING_API_URL", "http://localhost:8080")
 # Calibración del scorecard. Los mismos números que la API de Java y que el
 # motor de Python (`credit-risk-scoring-engine`): si se cambia uno aquí sin
 # cambiarlo allá, los dos motores dejan de estar de acuerdo.
+#
+# Recalibración del 4 dic 2026 (LendingClub, ver
+# `scripts/build_lendingclub_sample.py`): el intercepto pasó de -1.8 a
+# -1.2069. El resto de los pesos NO se tocó. La razón es un cambio de
+# nivel, no de forma: el scorecard viejo, aplicado a los 50,000 préstamos
+# reales de la cartera, predice una PD media de 13.17% cuando el
+# incumplimiento observado es 19.41%. El desplazamiento delta = +0.5931
+# es la corrección de nivel que iguala ambas (bisección sobre la media
+# de la sigmoide); es el mismo remedio que se le pone a un instrumento
+# cuyo cero se movió: se corrige el cero, no se reescribe la escala.
+# Cada score baja 40/ln(2) x 0.5931 = 34.25 puntos y cada PD sube en la
+# misma proporción de odds; los umbrales de decisión (520/580/680) no se
+# mueven porque un score de 680 sigue significando lo mismo: odds 40:1,
+# PD 2.44%. La API de Java todavía tiene el intercepto viejo (-1.8,
+# commit ac8f8aa, 4 dic 2026): los casos de referencia de abajo son la
+# tabla de conciliación para cuando el API adopte la recalibración.
+# Hallazgo que se documenta y no se esconde: las bandas de mora pesan
+# demasiado para esta cartera. Con la recalibración, la PD predicha por
+# banda de mora es 7.1% (limpia) / 27.3% (30 días) / 50.1% (90 días)
+# contra 18.6% / 20.2% / 21.0% observados. El mapeo de mora es débil
+# (delinq_2yrs solo cubre 2 años; un moroso de hace 3 años parece
+# limpio) y LendingClub ya filtra en originación, así que el pasado
+# moroso apenas separa el impago futuro en esta población. Cambiar los
+# pesos de mora sería estimar otro modelo; eso queda como trabajo
+# futuro, no como un ajuste silencioso.
 _SCORECARD = {
     "base_score": 600,
     "pdo": 40,
     "target_odds": 10,
     "annual_rate": 0.35,
-    "logit_intercept": -1.8,
+    "logit_intercept": -1.2069,
     "dti_high": 0.50,
     "dti_high_weight": 1.35,
     "dti_mid": 0.40,

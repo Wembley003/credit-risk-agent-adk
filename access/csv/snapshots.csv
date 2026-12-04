@@ -1,2 +1,2 @@
-id,created_at,numero_creditos,ead_total,perdida_esperada_total,pd_ponderada,cartera_vencida,morosidad_pct
-1,2026-11-24T03:10:03.931311+00:00,24,17955000.0,358595.0,0.043,5620000.0,31.3
+id,created_at,numero_creditos,ead_total,perdida_esperada_total,pd_ponderada,cartera_vencida,morosidad_pct,numero_incumplidos,ead_incumplida,tasa_default_pct
+1,2026-12-04T17:50:41.519345+00:00,50000,721548750.0,67720539.36,0.2029,16637050.0,2.31,9703,149439825.0,19.41

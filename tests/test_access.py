@@ -28,13 +28,13 @@ REPO = Path(__file__).resolve().parent.parent
 ACCESS_DIR = REPO / "access"
 ACCDB = ACCESS_DIR / "credit-risk-agent-adk.accdb"
 
-# Filas del snapshot de juguete (la cartera sintética de 24 créditos):
-# 1 snapshot, 4 segmentos, top 5 y 8 vencidos.
+# Filas del snapshot (la cartera real de 50,000 préstamos):
+# 1 snapshot, 7 grados, top 5 y 977 vencidos.
 FILAS_ESPERADAS = {
     "snapshots": 1,
-    "segmentos": 4,
+    "segmentos": 7,
     "top_exposiciones": 5,
-    "vencidos": 8,
+    "vencidos": 977,
 }
 
 JARS = ["jackcess-4.0.5.jar", "commons-lang3-3.14.0.jar",

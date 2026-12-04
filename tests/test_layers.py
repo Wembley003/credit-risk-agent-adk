@@ -48,13 +48,17 @@ _LIBS_SALIDA = {"openpyxl", "sqlite3"}
 
 def test_herramientas_dan_las_cifras_conocidas():
     # Las reglas calculan las cifras que el agente responde: las
-    # mismas del ETL de Spark y del tablero.
+    # mismas de la cartera real de LendingClub que comparte la columna
+    # (portfolio-analytics publica EL $67,645,508.69 con 3 segmentos;
+    # aquí son 7 grados: $67,720,539.36).
     resumen = tools.resumen_cartera()
-    assert resumen["numero_creditos"] == 24
-    assert resumen["ead_total"] == pytest.approx(17_955_000)
-    assert resumen["perdida_esperada_total"] == pytest.approx(358_595)
-    assert resumen["pd_ponderada"] == pytest.approx(0.0430)
-    assert resumen["morosidad_pct"] == pytest.approx(31.30)
+    assert resumen["numero_creditos"] == 50000
+    assert resumen["ead_total"] == pytest.approx(721_548_750)
+    assert resumen["perdida_esperada_total"] == pytest.approx(67_720_539.36)
+    assert resumen["pd_ponderada"] == pytest.approx(0.2029)
+    assert resumen["morosidad_pct"] == pytest.approx(2.31)
+    assert resumen["numero_incumplidos"] == 9703
+    assert resumen["tasa_default_pct"] == pytest.approx(19.41)
 
 
 def test_desglose_por_segmento_suma_al_total():
@@ -68,7 +72,7 @@ def test_desglose_por_segmento_suma_al_total():
     assert sum(s["perdida_esperada"] for s in segmentos.values()) == pytest.approx(
         resumen["perdida_esperada_total"]
     )
-    assert sum(s["numero_creditos"] for s in segmentos.values()) == 24
+    assert sum(s["numero_creditos"] for s in segmentos.values()) == 50000
 
 
 def test_el_agente_solo_usa_las_herramientas():
@@ -183,9 +187,9 @@ def test_reglas_no_dependen_del_formato_de_salida():
         sys.meta_path.insert(0, _Bloqueo())
         from credit_risk_agent import tools
         resumen = tools.resumen_cartera()
-        assert resumen["numero_creditos"] == 24
-        assert resumen["ead_total"] == 17_955_000
-        assert resumen["perdida_esperada_total"] == 358_595
+        assert resumen["numero_creditos"] == 50000
+        assert resumen["ead_total"] == 721_548_750
+        assert abs(resumen["perdida_esperada_total"] - 67_720_539.36) < 0.01
         print("reglas OK sin openpyxl ni sqlite3")
         """
         % str(_PROJECT)

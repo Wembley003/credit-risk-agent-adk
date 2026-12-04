@@ -7,6 +7,9 @@ COL|perdida_esperada_total|DOUBLE|
 COL|pd_ponderada|DOUBLE|
 COL|cartera_vencida|DOUBLE|
 COL|morosidad_pct|DOUBLE|
+COL|numero_incumplidos|LONG|
+COL|ead_incumplida|DOUBLE|
+COL|tasa_default_pct|DOUBLE|
 TABLE|segmentos
 COL|id|LONG|
 COL|snapshot_id|LONG|

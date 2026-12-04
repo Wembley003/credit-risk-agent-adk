@@ -15,7 +15,10 @@ CREATE TABLE snapshots (
     perdida_esperada_total  DOUBLE NOT NULL,
     pd_ponderada            DOUBLE NOT NULL,
     cartera_vencida         DOUBLE NOT NULL,
-    morosidad_pct           DOUBLE NOT NULL
+    morosidad_pct           DOUBLE NOT NULL,
+    numero_incumplidos      LONG NOT NULL,
+    ead_incumplida          DOUBLE NOT NULL,
+    tasa_default_pct        DOUBLE NOT NULL
 );
 
 CREATE TABLE segmentos (
